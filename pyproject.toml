@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ir-export"
+version = "0.1.0"
+description = "Download Ion Reporter analysis variant exports and write the Oncomine CSV files."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = ["rich"]
+
+[project.optional-dependencies]
+test = ["pytest", "openpyxl"]
+
+[project.scripts]
+ir-client = "ir_export.ir_client:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["test"]
+pythonpath = ["src"]
