@@ -17,6 +17,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import ClassVar, Final
 
+from openpyxl import Workbook
+
 __all__ = [
     "PROCESSORS",
     "AnalysisExportError",
@@ -26,7 +28,7 @@ __all__ = [
     "process_analysis",
     "read_full_tsv",
     "read_settings",
-    "write_csv",
+    "write_xlsx",
 ]
 
 logger = logging.getLogger(__name__)
@@ -38,8 +40,9 @@ FULL_TSV_PATTERN: Final = re.compile(r"(^|/)Variants/[^/]+/[^/]+-full\.tsv$")
 SETTINGS_PATTERN: Final = re.compile(r"(^|/)Workflow_Settings/Analysis_Settings/analysis_settings\.txt$")
 
 EMULATED_FILTER_CHAIN: Final = ("Oncomine Variants", "5.20")
-VARIANTS_CSV_NAME: Final = "oncomine_variants_5_20.csv"
-EXTENDED_CSV_NAME: Final = "oncomine_extended_5_20.csv"
+XLSX_NAME: Final = "oncomine_5_20.xlsx"
+VARIANTS_SHEET_NAME: Final = "variants"
+EXTENDED_SHEET_NAME: Final = "extended"
 
 
 class AnalysisExportError(Exception):
@@ -361,26 +364,32 @@ def read_full_tsv(zip_path: Path) -> tuple[list[str], list[Row]]:
     return list(reader.fieldnames), rows
 
 
-def write_csv(path: Path, columns: Sequence[str], rows: Iterable[Mapping[str, str]]) -> None:
-    with path.open("w", encoding="utf-8", newline="") as out:
-        writer = csv.DictWriter(out, fieldnames=columns, extrasaction="ignore")
-        writer.writeheader()
-        writer.writerows(rows)
+def write_xlsx(path: Path, sheets: Mapping[str, Iterable[Mapping[str, str]]], columns: Sequence[str]) -> None:
+    """Write each sheet's rows under ``columns`` as a header row; empty values become blank cells."""
+    workbook = Workbook(write_only=True)
+    for title, rows in sheets.items():
+        sheet = workbook.create_sheet(title)
+        sheet.append(list(columns))
+        for row in rows:
+            sheet.append([row.get(column) or None for column in columns])
+    workbook.save(path)
 
 
 def process_oncomine_v3_w43_dna_single(
     settings: AnalysisSettings, filtered_zip: Path, unfiltered_zip: Path, analysis_dir: Path
 ) -> list[Path]:
     """Export the Ion Reporter filtered variants and, if applicable, the Oncomine Extended 5.20 emulation."""
-    written: list[Path] = []
-
     _, rows = read_full_tsv(filtered_zip)
-    variants_csv = analysis_dir / VARIANTS_CSV_NAME
-    write_csv(variants_csv, EXPORT_HEADERS, export_rows(rows))
-    written.append(variants_csv)
-    logger.debug("%s: %d variants (Ion Reporter filtered export)", variants_csv, len(rows))
+    sheets: dict[str, list[Row]] = {VARIANTS_SHEET_NAME: export_rows(rows)}
+    logger.debug("%d variants (Ion Reporter filtered export)", len(rows))
 
-    if not settings.has_filter_chain(*EMULATED_FILTER_CHAIN):
+    if settings.has_filter_chain(*EMULATED_FILTER_CHAIN):
+        emulator = OncomineExtended520()
+        _, rows = read_full_tsv(unfiltered_zip)
+        kept = emulator.apply(rows)
+        sheets[EXTENDED_SHEET_NAME] = export_rows(kept)
+        logger.debug("%d/%d variants (%s emulator)", len(kept), len(rows), emulator.NAME)
+    else:
         logger.debug(
             "Skipping %s emulation: applied filter chain is %s (%s), not %s (%s)",
             OncomineExtended520.NAME,
@@ -388,16 +397,11 @@ def process_oncomine_v3_w43_dna_single(
             settings.filter_version,
             *EMULATED_FILTER_CHAIN,
         )
-        return written
 
-    emulator = OncomineExtended520()
-    _, rows = read_full_tsv(unfiltered_zip)
-    kept = emulator.apply(rows)
-    extended_csv = analysis_dir / EXTENDED_CSV_NAME
-    write_csv(extended_csv, EXPORT_HEADERS, export_rows(kept))
-    written.append(extended_csv)
-    logger.debug("%s: %d/%d variants (%s emulator)", extended_csv, len(kept), len(rows), emulator.NAME)
-    return written
+    xlsx_path = analysis_dir / XLSX_NAME
+    write_xlsx(xlsx_path, sheets, EXPORT_HEADERS)
+    logger.debug("%s: sheets %s", xlsx_path, ", ".join(sheets))
+    return [xlsx_path]
 
 
 # Known workflows, keyed by casefolded WorkFlow name.
@@ -413,12 +417,12 @@ def process_analysis(filtered_zip: Path, unfiltered_zip: Path, analysis_dir: Pat
     """
     settings = read_settings(unfiltered_zip)
     if settings is None or settings.workflow is None:
-        logger.warning("No analysis_settings.txt WorkFlow in %s; skipping CSV processing", unfiltered_zip)
+        logger.warning("No analysis_settings.txt WorkFlow in %s; skipping export", unfiltered_zip)
         return []
 
     processor = PROCESSORS.get(settings.workflow.casefold())
     if processor is None:
-        logger.warning("No processing chain for workflow %r; skipping CSV processing", settings.workflow)
+        logger.warning("No processing chain for workflow %r; skipping export", settings.workflow)
         return []
 
     logger.debug(

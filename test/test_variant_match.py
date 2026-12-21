@@ -2,8 +2,8 @@
 
 Each ``automated/<id>_*`` folder holds the raw Ion Reporter ``_Filtered`` and ``_All`` zips. The
 production ``process_analysis`` is run on them into a temporary directory. Each manual workbook's
-``variants`` sheet is compared with the filtered CSV and its ``extended`` sheet with the Oncomine
-Extended 5.20 CSV. The CSV header must equal ``WANTED_COLUMNS`` exactly, in order. Row order may
+``variants`` sheet is compared with the production workbook's ``variants`` sheet and its ``extended``
+sheet with the production ``extended`` sheet. The header must equal ``WANTED_COLUMNS`` exactly, in order. Row order may
 differ; the comparison is a multiset of ``(locus, genotype)`` keys, so every variant must appear
 the same number of times on both sides.
 
@@ -12,7 +12,6 @@ Run with: python -m pytest test/test_variant_match.py -v
 
 from __future__ import annotations
 
-import csv
 import re
 from collections import Counter
 from pathlib import Path
@@ -29,10 +28,7 @@ AUTOMATED_DIR = TEST_DIR / "automated"
 # 4510's manual sheet is known to be incorrect, so it is excluded from comparison.
 IGNORED_SAMPLES = frozenset({"4510"})
 
-SHEET_TO_CSV = {
-    "variants": analysis_processing.VARIANTS_CSV_NAME,
-    "extended": analysis_processing.EXTENDED_CSV_NAME,
-}
+SHEETS = (analysis_processing.VARIANTS_SHEET_NAME, analysis_processing.EXTENDED_SHEET_NAME)
 
 WANTED_COLUMNS = [
     "Locus",
@@ -92,19 +88,23 @@ def processed_dir(tmp_path_factory: pytest.TempPathFactory):
     return get
 
 
-def _csv_header(csv_path: Path) -> list[str]:
-    with csv_path.open(newline="", encoding="utf-8") as handle:
-        return next(csv.reader(handle))
+def _automated_table(xlsx_path: Path, sheet: str) -> tuple[list[str], list[tuple]] | None:
+    """Return the header and data rows of ``sheet`` in the processed workbook, or None if it is missing."""
+    wb = openpyxl.load_workbook(xlsx_path, read_only=True, data_only=True)
+    try:
+        if sheet not in wb.sheetnames:
+            return None
+        rows = list(wb[sheet].iter_rows(values_only=True))
+    finally:
+        wb.close()
+    return [_normalise(h) for h in rows[0]], rows[1:]
 
 
-def _automated_keys(csv_path: Path) -> Counter[tuple[str, str]]:
-    with csv_path.open(newline="", encoding="utf-8") as handle:
-        reader = csv.DictReader(handle)
-        fields = {name.lower(): name for name in (reader.fieldnames or [])}
-        locus_col, genotype_col = fields["locus"], fields["genotype"]
-        return Counter(
-            (_normalise(row[locus_col]), _normalise(row[genotype_col])) for row in reader
-        )
+def _automated_keys(header: list[str], rows: list[tuple]) -> Counter[tuple[str, str]]:
+    locus_idx, genotype_idx = header.index("Locus"), header.index("Genotype")
+    return Counter(
+        (_normalise(row[locus_idx]), _normalise(row[genotype_idx])) for row in rows
+    )
 
 
 def _collect_cases() -> list[tuple[str, Path, Path]]:
@@ -126,7 +126,7 @@ CASES = _collect_cases()
 PARAMS = [
     pytest.param(sample, workbook, folder, sheet, id=f"{sample}-{sheet}")
     for sample, workbook, folder in CASES
-    for sheet in SHEET_TO_CSV
+    for sheet in SHEETS
 ]
 
 
@@ -142,18 +142,21 @@ def test_variants_match(
 ) -> None:
     if folder is None:
         pytest.skip(f"No automated folder for {sample}")
-    csv_path = processed_dir(folder) / SHEET_TO_CSV[sheet]
-    if not csv_path.is_file():
-        pytest.fail(f"Production processing did not write {csv_path.name} for {sample}")
+    xlsx_path = processed_dir(folder) / analysis_processing.XLSX_NAME
+    if not xlsx_path.is_file():
+        pytest.fail(f"Production processing did not write {xlsx_path.name} for {sample}")
+    table = _automated_table(xlsx_path, sheet)
+    if table is None:
+        pytest.fail(f"Production processing did not write sheet {sheet!r} for {sample}")
 
-    header = _csv_header(csv_path)
+    header, rows = table
     assert header == WANTED_COLUMNS, (
         f"OCA_{sample} [{sheet}] columns do not match WANTED_COLUMNS\n"
         f"expected: {WANTED_COLUMNS}\nactual:   {header}"
     )
 
     manual = _manual_keys(workbook, sheet)
-    automated = _automated_keys(csv_path)
+    automated = _automated_keys(header, rows)
 
     only_manual = manual - automated
     only_automated = automated - manual

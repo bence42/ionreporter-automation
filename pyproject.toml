@@ -8,10 +8,10 @@ version = "0.1.0"
 description = "Download Ion Reporter analysis variant exports and write the Oncomine CSV files."
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = ["rich"]
+dependencies = ["rich", "openpyxl"]
 
 [project.optional-dependencies]
-test = ["pytest", "openpyxl"]
+test = ["pytest"]
 
 [project.scripts]
 ir-client = "ir_export.ir_client:main"

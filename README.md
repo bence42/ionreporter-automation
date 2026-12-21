@@ -2,7 +2,7 @@
 
 Ez a kis program egy Ion Reporter-analízis variánslistáit tölti le a Thermo Fisher Ion Reporter
 szerveréről, majd az analízis munkafolyamatától (workflow) függően táblázatkezelőben megnyitható
-CSV-fájlokat készít belőlük.
+táblázatkezelőben megnyitható Excel-munkafüzetet (xlsx) készít belőlük.
 
 Elsősorban azt a hiányt pótolja, hogy az **Oncomine Extended (5.20)** szűrőlánc eredménye nem
 tölthető le közvetlenül: a program a szűretlen variánslistára maga alkalmazza ennek a szűrőláncnak
@@ -102,17 +102,19 @@ downloads/
 │   ├── <analízis>_<időbélyeg>_Filtered.zip    (szűrt variánsok)
 │   └── <analízis>_<időbélyeg>_All.zip         (összes variáns)
 └── <analízis neve>/
-    ├── oncomine_variants_5_20.csv         ← az Ion Reporter által szűrt variánsok
-    └── oncomine_extended_5_20.csv         ← az Oncomine Extended (5.20) szűrő emulált eredménye
+    └── oncomine_5_20.xlsx                 ← egy munkafüzet két munkalappal:
+                                             „variants" (az Ion Reporter által szűrt variánsok)
+                                             és „extended" (az Oncomine Extended (5.20) szűrő emulált eredménye)
 ```
 
-- **`oncomine_variants_5_20.csv`** – az analízishez beállított szűrőlánccal (itt: *Oncomine
-  Variants (5.20)*) az Ion Reporter által leszűrt variánsok, változtatás nélkül.
-- **`oncomine_extended_5_20.csv`** – az összes hívott variáns közül azok, amelyeken az
-  *Oncomine Extended (5.20)* szűrőlánc átengedné őket (lásd lent).
+- **`oncomine_5_20.xlsx`** – egyetlen Excel-munkafüzet:
+  - **`variants`** munkalap – az analízishez beállított szűrőlánccal (itt: *Oncomine Variants (5.20)*)
+    az Ion Reporter által leszűrt variánsok, változtatás nélkül.
+  - **`extended`** munkalap – az összes hívott variáns közül azok, amelyeken az
+    *Oncomine Extended (5.20)* szűrőlánc átengedné őket (lásd lent). Csak akkor készül el, ha az
+    emuláció lefut (lásd a folyamat lépéseit).
 
-Mindkét CSV-fájl oszlopai megegyeznek az Ion Reporter teljes (`-full.tsv`) exportjának oszlopaival,
-UTF-8 kódolásúak, és Excelben vagy más táblázatkezelőben közvetlenül megnyithatók.
+A munkafüzet oszlopai megegyeznek az Ion Reporter teljes (`-full.tsv`) exportjának oszlopaival.
 
 ## A feldolgozási folyamat
 
@@ -120,7 +122,7 @@ Jelenleg **egyetlen** feldolgozási lánc létezik, amely az
 **Oncomine Comprehensive v3 – w4.3 – DNA – Single Sample** munkafolyamattal készült analízisekre
 vonatkozik. A program a letöltött exportban található beállításfájlból
 (`analysis_settings.txt`) olvassa ki, hogy melyik munkafolyamat és melyik szűrőlánc futott; más
-munkafolyamat esetén a letöltés megtörténik, de CSV-fájl nem készül (erről figyelmeztetést kapunk).
+munkafolyamat esetén a letöltés megtörténik, de munkafüzet nem készül (erről figyelmeztetést kapunk).
 
 ### A folyamat lépései
 
@@ -130,19 +132,20 @@ flowchart TD
     B --> C["Két ZIP-fájl letöltése:<br/>szűrt és összes variáns"]
     C --> D["Beállítások kiolvasása<br/>(analysis_settings.txt)"]
     D --> E{"Ismert a<br/>munkafolyamat?"}
-    E -- "nem" --> X(["Figyelmeztetés,<br/>nincs CSV-feldolgozás"])
-    E -- "igen: Oncomine Comprehensive v3<br/>w4.3 DNA Single Sample" --> F["Szűrt variánsok kimentése"]
-    F --> G[/"oncomine_variants_5_20.csv"/]
+    E -- "nem" --> X(["Figyelmeztetés,<br/>nincs feldolgozás"])
+    E -- "igen: Oncomine Comprehensive v3<br/>w4.3 DNA Single Sample" --> F["Szűrt variánsok beolvasása<br/>(variants munkalap)"]
     F --> H{"A szűrőlánc<br/>Oncomine Variants (5.20)?"}
-    H -- "nem" --> Y(["Az emuláció kimarad"])
+    H -- "nem" --> Y(["Az emuláció kimarad,<br/>csak a variants munkalap"])
     H -- "igen" --> I["Összes variáns beolvasása"]
     I --> J["Oncomine Extended (5.20)<br/>szűrő emulálása"]
-    J --> K[/"oncomine_extended_5_20.csv"/]
+    J --> K["extended munkalap"]
+    F --> L
+    K --> L[/"oncomine_5_20.xlsx"/]
 ```
 
 ### Az Oncomine Extended (5.20) szűrő emulációja
 
-Egy variáns akkor kerül be az `oncomine_extended_5_20.csv` fájlba, ha az alábbi négy feltétel
+Egy variáns akkor kerül be az `extended` munkalapra, ha az alábbi négy feltétel
 **közül legalább egy** teljesül rá:
 
 ```mermaid
