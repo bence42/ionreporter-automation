@@ -22,5 +22,7 @@ The split below is deliberate. Keep it when adding or changing pipelines.
   `PROCESSORS` inside the function on purpose, to avoid a circular import.
 - Pipelines do not import each other. If several pipelines need the same pipeline-level code,
   move it into a shared module under `pipelines/` at that point, not before.
-- `test/test_variant_match.py` is the regression check against manually curated workbooks.
-  Run it with `venv/bin/python -m pytest`.
+- Each pipeline has its own regression test against manually curated workbooks. Its test data goes
+  in `test/automated/<PIPELINE>/` (raw exports) and `test/manual/<PIPELINE>/` (expected workbooks).
+  Example: `test/test_oca_dna_variant_match.py` with the `OCA_DNA` folders.
+  Run the tests with `venv/bin/python -m pytest`.

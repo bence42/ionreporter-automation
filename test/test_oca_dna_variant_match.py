@@ -1,13 +1,14 @@
-"""Check that manually curated OCA_*.xlsx variant tables match the production processing output.
+"""Check that manually curated OCA_*.xlsx variant tables match the Oncomine v3 DNA pipeline output.
 
-Each ``automated/<id>_*`` folder holds the raw Ion Reporter ``_Filtered`` and ``_All`` zips. The
+Specific to the ``pipelines.oncomine_v3`` pipeline. Each ``automated/OCA_DNA/<id>_*`` folder holds
+the raw Ion Reporter ``_Filtered`` and ``_All`` zips. The
 production ``process_analysis`` is run on them into a temporary directory. Each manual workbook's
 ``variants`` sheet is compared with the production workbook's ``variants`` sheet and its ``extended``
 sheet with the production ``extended`` sheet. The header must equal ``WANTED_COLUMNS`` exactly, in order. Row order may
 differ; the comparison is a multiset of ``(locus, genotype)`` keys, so every variant must appear
 the same number of times on both sides.
 
-Run with: python -m pytest test/test_variant_match.py -v
+Run with: python -m pytest test/test_oca_dna_variant_match.py -v
 """
 
 from __future__ import annotations
@@ -23,8 +24,8 @@ from ir_export import analysis_processing
 from ir_export.pipelines import oncomine_v3
 
 TEST_DIR = Path(__file__).resolve().parent
-MANUAL_DIR = TEST_DIR / "manual"
-AUTOMATED_DIR = TEST_DIR / "automated"
+MANUAL_DIR = TEST_DIR / "manual" / "OCA_DNA"
+AUTOMATED_DIR = TEST_DIR / "automated" / "OCA_DNA"
 
 # 4510's manual sheet is known to be incorrect, so it is excluded from comparison.
 IGNORED_SAMPLES = frozenset({"4510"})
