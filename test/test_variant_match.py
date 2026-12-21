@@ -3,8 +3,9 @@
 Each ``automated/<id>_*`` folder holds the raw Ion Reporter ``_Filtered`` and ``_All`` zips. The
 production ``process_analysis`` is run on them into a temporary directory. Each manual workbook's
 ``variants`` sheet is compared with the filtered CSV and its ``extended`` sheet with the Oncomine
-Extended 5.20 CSV. Row order and column sets may differ; the comparison is a multiset of
-``(locus, genotype)`` keys, so every variant must appear the same number of times on both sides.
+Extended 5.20 CSV. The CSV header must equal ``WANTED_COLUMNS`` exactly, in order. Row order may
+differ; the comparison is a multiset of ``(locus, genotype)`` keys, so every variant must appear
+the same number of times on both sides.
 
 Run with: python -m pytest test/test_variant_match.py -v
 """
@@ -32,6 +33,21 @@ SHEET_TO_CSV = {
     "variants": analysis_processing.FILTERED_CSV_NAME,
     "extended": analysis_processing.EMULATED_CSV_NAME,
 }
+
+WANTED_COLUMNS = [
+    "Locus",
+    "Genotype",
+    "Oncomine Variant Class",
+    "Oncomine Gene Class",
+    "Genes",
+    "Amino Acid Change",
+    "Copy Number",
+    "Ref",
+    "Type",
+    "No Call Reason",
+    "Allele Ratio",
+    "CNV Confidence",
+]
 
 
 def _normalise(value: object) -> str:
@@ -74,6 +90,11 @@ def processed_dir(tmp_path_factory: pytest.TempPathFactory):
         return cache[folder]
 
     return get
+
+
+def _csv_header(csv_path: Path) -> list[str]:
+    with csv_path.open(newline="", encoding="utf-8") as handle:
+        return next(csv.reader(handle))
 
 
 def _automated_keys(csv_path: Path) -> Counter[tuple[str, str]]:
@@ -124,6 +145,12 @@ def test_variants_match(
     csv_path = processed_dir(folder) / SHEET_TO_CSV[sheet]
     if not csv_path.is_file():
         pytest.fail(f"Production processing did not write {csv_path.name} for {sample}")
+
+    header = _csv_header(csv_path)
+    assert header == WANTED_COLUMNS, (
+        f"OCA_{sample} [{sheet}] columns do not match WANTED_COLUMNS\n"
+        f"expected: {WANTED_COLUMNS}\nactual:   {header}"
+    )
 
     manual = _manual_keys(workbook, sheet)
     automated = _automated_keys(csv_path)

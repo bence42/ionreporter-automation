@@ -77,6 +77,52 @@ def _at_most(value: float | None, limit: float) -> bool:
     return value is None or value <= limit
 
 
+ONCOMINE_COLUMN: Final = "Oncomine Variant Annotator v3.3"
+ONCOMINE_ANNOTATION: Final = re.compile(r"Oncomine=\[([^\]]*)\]")
+
+
+def _oncomine_field(key: str) -> Callable[[Row], str]:
+    """Return an extractor for ``key`` from the ``Oncomine=[...]`` annotation of a row."""
+
+    def extract(row: Row) -> str:
+        match = ONCOMINE_ANNOTATION.search(_field(row, ONCOMINE_COLUMN))
+        if match is None:
+            return ""
+        pairs = {k: v for k, _, v in (part.partition("=") for part in match.group(1).split(";"))}
+        return pairs.get(key, "")
+
+    return extract
+
+
+# Exported CSV columns in wanted.txt order: header -> source TSV column or extractor.
+EXPORT_COLUMNS: Final[Mapping[str, str | Callable[[Row], str]]] = {
+    "Locus": "locus",
+    "Genotype": "genotype",
+    "Oncomine Variant Class": _oncomine_field("type"),
+    "Oncomine Gene Class": _oncomine_field("class"),
+    "Genes": "gene",
+    "Amino Acid Change": "protein",
+    "Copy Number": "cnv_ratio",
+    "Ref": "ref",
+    "Type": "type",
+    "No Call Reason": "no_call_reason",
+    "Allele Ratio": "allele_ratio",
+    "CNV Confidence": "confidence",
+}
+EXPORT_HEADERS: Final[list[str]] = list(EXPORT_COLUMNS)
+
+
+def export_rows(rows: Iterable[Row]) -> list[Row]:
+    """Project TSV rows onto ``EXPORT_COLUMNS``."""
+    return [
+        {
+            header: source(row) if callable(source) else _field(row, source)
+            for header, source in EXPORT_COLUMNS.items()
+        }
+        for row in rows
+    ]
+
+
 class OncomineExtended520:
     """Emulator of the Ion Reporter 5.20 filter chain "Oncomine Extended (5.20)".
 
@@ -328,9 +374,9 @@ def process_oncomine_v3_w43_dna_single(
     """Export the Ion Reporter filtered variants and, if applicable, the Oncomine Extended 5.20 emulation."""
     written: list[Path] = []
 
-    columns, rows = read_full_tsv(filtered_zip)
+    _, rows = read_full_tsv(filtered_zip)
     filtered_csv = analysis_dir / FILTERED_CSV_NAME
-    write_csv(filtered_csv, columns, rows)
+    write_csv(filtered_csv, EXPORT_HEADERS, export_rows(rows))
     written.append(filtered_csv)
     logger.debug("%s: %d variants (Ion Reporter filtered export)", filtered_csv, len(rows))
 
@@ -345,10 +391,10 @@ def process_oncomine_v3_w43_dna_single(
         return written
 
     emulator = OncomineExtended520()
-    columns, rows = read_full_tsv(unfiltered_zip)
+    _, rows = read_full_tsv(unfiltered_zip)
     kept = emulator.apply(rows)
     emulated_csv = analysis_dir / EMULATED_CSV_NAME
-    write_csv(emulated_csv, columns, kept)
+    write_csv(emulated_csv, EXPORT_HEADERS, export_rows(kept))
     written.append(emulated_csv)
     logger.debug("%s: %d/%d variants (%s emulator)", emulated_csv, len(kept), len(rows), emulator.NAME)
     return written
