@@ -142,9 +142,9 @@ def test_variants_match(
 ) -> None:
     if folder is None:
         pytest.skip(f"No automated folder for {sample}")
-    xlsx_path = processed_dir(folder) / analysis_processing.XLSX_NAME
+    xlsx_path = processed_dir(folder) / f"OCA_{sample}.xlsx"
     if not xlsx_path.is_file():
-        pytest.fail(f"Production processing did not write {xlsx_path.name} for {sample}")
+        pytest.fail(f"Production processing did not write OCA_{sample}.xlsx for {sample}")
     table = _automated_table(xlsx_path, sheet)
     if table is None:
         pytest.fail(f"Production processing did not write sheet {sheet!r} for {sample}")

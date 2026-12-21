@@ -40,7 +40,7 @@ FULL_TSV_PATTERN: Final = re.compile(r"(^|/)Variants/[^/]+/[^/]+-full\.tsv$")
 SETTINGS_PATTERN: Final = re.compile(r"(^|/)Workflow_Settings/Analysis_Settings/analysis_settings\.txt$")
 
 EMULATED_FILTER_CHAIN: Final = ("Oncomine Variants", "5.20")
-XLSX_NAME: Final = "oncomine_5_20.xlsx"
+ANALYSIS_NUMBER_PATTERN: Final = re.compile(r"^(\d+)_")
 VARIANTS_SHEET_NAME: Final = "variants"
 EXTENDED_SHEET_NAME: Final = "extended"
 
@@ -375,6 +375,14 @@ def write_xlsx(path: Path, sheets: Mapping[str, Iterable[Mapping[str, str]]], co
     workbook.save(path)
 
 
+def oca_xlsx_name(analysis_dir: Path) -> str:
+    """Return ``OCA_<number>.xlsx``, where ``<number>`` leads the analysis name (``4083`` in ``4083_26_v2_<uuid>``)."""
+    match = ANALYSIS_NUMBER_PATTERN.match(analysis_dir.name)
+    if match is None:
+        raise AnalysisExportError(f"Analysis name {analysis_dir.name!r} does not start with a number")
+    return f"OCA_{match.group(1)}.xlsx"
+
+
 def process_oncomine_v3_w43_dna_single(
     settings: AnalysisSettings, filtered_zip: Path, unfiltered_zip: Path, analysis_dir: Path
 ) -> list[Path]:
@@ -398,7 +406,7 @@ def process_oncomine_v3_w43_dna_single(
             *EMULATED_FILTER_CHAIN,
         )
 
-    xlsx_path = analysis_dir / XLSX_NAME
+    xlsx_path = analysis_dir / oca_xlsx_name(analysis_dir)
     write_xlsx(xlsx_path, sheets, EXPORT_HEADERS)
     logger.debug("%s: sheets %s", xlsx_path, ", ".join(sheets))
     return [xlsx_path]

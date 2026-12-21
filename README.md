@@ -102,12 +102,13 @@ downloads/
 │   ├── <analízis>_<időbélyeg>_Filtered.zip    (szűrt variánsok)
 │   └── <analízis>_<időbélyeg>_All.zip         (összes variáns)
 └── <analízis neve>/
-    └── oncomine_5_20.xlsx                 ← egy munkafüzet két munkalappal:
+    └── OCA_<szám>.xlsx                    ← egy munkafüzet két munkalappal:
                                              „variants" (az Ion Reporter által szűrt variánsok)
                                              és „extended" (az Oncomine Extended (5.20) szűrő emulált eredménye)
 ```
 
-- **`oncomine_5_20.xlsx`** – egyetlen Excel-munkafüzet:
+- **`OCA_<szám>.xlsx`** – egyetlen Excel-munkafüzet, ahol a `<szám>` az analízis nevének elején álló
+  szám (pl. a `4083_26_v2_<uuid>` analízisből `OCA_4083.xlsx` lesz):
   - **`variants`** munkalap – az analízishez beállított szűrőlánccal (itt: *Oncomine Variants (5.20)*)
     az Ion Reporter által leszűrt variánsok, változtatás nélkül.
   - **`extended`** munkalap – az összes hívott variáns közül azok, amelyeken az
@@ -140,7 +141,7 @@ flowchart TD
     I --> J["Oncomine Extended (5.20)<br/>szűrő emulálása"]
     J --> K["extended munkalap"]
     F --> L
-    K --> L[/"oncomine_5_20.xlsx"/]
+    K --> L[/"OCA_szám.xlsx"/]
 ```
 
 ### Az Oncomine Extended (5.20) szűrő emulációja
