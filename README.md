@@ -207,7 +207,9 @@ A program csomagként a `src/ir_export/` mappában van, a tesztek a `test/` mapp
 | `src/ir_export/batches.py`            | Kötegek képzése (dátum + munkafolyamat), listázás és kiválasztás       |
 | `src/ir_export/progress.py`           | Haladásjelző sor a terminálban                                         |
 | `src/ir_export/interrupt.py`          | Ctrl+C kezelése                                                        |
-| `src/ir_export/analysis_processing.py`| A munkafolyamat-specifikus feldolgozás és az Oncomine Extended-emuláció |
+| `src/ir_export/analysis_processing.py`| A feldolgozás közös kerete: beállítások, TSV-olvasás, xlsx-írás, munkafolyamat kiválasztása |
+| `src/ir_export/pipelines/`            | A munkafolyamat-specifikus feldolgozások listája (`__init__.py`)       |
+| `src/ir_export/pipelines/oncomine_v3.py` | Az Oncomine Comprehensive v3 feldolgozása és az Oncomine Extended-emuláció |
 | `api_token`                           | Az Ion Reporter API-tokenje (bizalmas!), a futtatás mappájában          |
 | `oncomine_extended_ground_truth.tsv`  | Az Ion Reporterből exportált referencia az emuláció ellenőrzéséhez     |
 | `analysis_response.json`              | Példa az Ion Reporter API válaszára egy analízisről                   |

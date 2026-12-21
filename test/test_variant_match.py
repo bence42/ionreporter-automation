@@ -20,6 +20,7 @@ import openpyxl
 import pytest
 
 from ir_export import analysis_processing
+from ir_export.pipelines import oncomine_v3
 
 TEST_DIR = Path(__file__).resolve().parent
 MANUAL_DIR = TEST_DIR / "manual"
@@ -28,7 +29,7 @@ AUTOMATED_DIR = TEST_DIR / "automated"
 # 4510's manual sheet is known to be incorrect, so it is excluded from comparison.
 IGNORED_SAMPLES = frozenset({"4510"})
 
-SHEETS = (analysis_processing.VARIANTS_SHEET_NAME, analysis_processing.EXTENDED_SHEET_NAME)
+SHEETS = (oncomine_v3.VARIANTS_SHEET_NAME, oncomine_v3.EXTENDED_SHEET_NAME)
 
 WANTED_COLUMNS = [
     "Locus",
