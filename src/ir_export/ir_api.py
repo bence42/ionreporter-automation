@@ -63,7 +63,10 @@ def get_analysis(name: str, analysis_id: str, token: str) -> Analysis:
 
 
 def download(url: str, dest: Path) -> None:
-    """Stream ``url`` to ``dest``; a partial file is never left at ``dest`` or ``dest.part`` on failure or Ctrl+C."""
+    """Stream ``url`` to ``dest`` unless it exists; data goes to ``dest.part`` and is renamed on success."""
+    if dest.is_file():
+        logger.info("Skipping download, %s already exists", dest.name)
+        return
     partial = dest.with_name(dest.name + ".part")
     try:
         with urllib.request.urlopen(url, timeout=DOWNLOAD_TIMEOUT_S) as response, partial.open("wb") as out:
