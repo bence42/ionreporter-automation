@@ -30,8 +30,8 @@ AUTOMATED_DIR = TEST_DIR / "automated"
 IGNORED_SAMPLES = frozenset({"4510"})
 
 SHEET_TO_CSV = {
-    "variants": analysis_processing.FILTERED_CSV_NAME,
-    "extended": analysis_processing.EMULATED_CSV_NAME,
+    "variants": analysis_processing.VARIANTS_CSV_NAME,
+    "extended": analysis_processing.EXTENDED_CSV_NAME,
 }
 
 WANTED_COLUMNS = [

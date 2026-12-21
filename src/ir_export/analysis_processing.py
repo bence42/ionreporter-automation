@@ -38,8 +38,8 @@ FULL_TSV_PATTERN: Final = re.compile(r"(^|/)Variants/[^/]+/[^/]+-full\.tsv$")
 SETTINGS_PATTERN: Final = re.compile(r"(^|/)Workflow_Settings/Analysis_Settings/analysis_settings\.txt$")
 
 EMULATED_FILTER_CHAIN: Final = ("Oncomine Variants", "5.20")
-FILTERED_CSV_NAME: Final = "oncomine_variants_5_20.csv"
-EMULATED_CSV_NAME: Final = "oncomine_extended_5_20.csv"
+VARIANTS_CSV_NAME: Final = "oncomine_variants_5_20.csv"
+EXTENDED_CSV_NAME: Final = "oncomine_extended_5_20.csv"
 
 
 class AnalysisExportError(Exception):
@@ -375,10 +375,10 @@ def process_oncomine_v3_w43_dna_single(
     written: list[Path] = []
 
     _, rows = read_full_tsv(filtered_zip)
-    filtered_csv = analysis_dir / FILTERED_CSV_NAME
-    write_csv(filtered_csv, EXPORT_HEADERS, export_rows(rows))
-    written.append(filtered_csv)
-    logger.debug("%s: %d variants (Ion Reporter filtered export)", filtered_csv, len(rows))
+    variants_csv = analysis_dir / VARIANTS_CSV_NAME
+    write_csv(variants_csv, EXPORT_HEADERS, export_rows(rows))
+    written.append(variants_csv)
+    logger.debug("%s: %d variants (Ion Reporter filtered export)", variants_csv, len(rows))
 
     if not settings.has_filter_chain(*EMULATED_FILTER_CHAIN):
         logger.debug(
@@ -393,10 +393,10 @@ def process_oncomine_v3_w43_dna_single(
     emulator = OncomineExtended520()
     _, rows = read_full_tsv(unfiltered_zip)
     kept = emulator.apply(rows)
-    emulated_csv = analysis_dir / EMULATED_CSV_NAME
-    write_csv(emulated_csv, EXPORT_HEADERS, export_rows(kept))
-    written.append(emulated_csv)
-    logger.debug("%s: %d/%d variants (%s emulator)", emulated_csv, len(kept), len(rows), emulator.NAME)
+    extended_csv = analysis_dir / EXTENDED_CSV_NAME
+    write_csv(extended_csv, EXPORT_HEADERS, export_rows(kept))
+    written.append(extended_csv)
+    logger.debug("%s: %d/%d variants (%s emulator)", extended_csv, len(kept), len(rows), emulator.NAME)
     return written
 
 
